@@ -1,0 +1,232 @@
+const CORS_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store"
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
+}
+function text(value) { return String(value ?? "").trim(); }
+function money(value) { return Number.isSafeInteger(value) && value >= 0; }
+function id() { return crypto.randomUUID(); }
+function htmlEscape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+async function hmac(secret, value) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function makeSession(env) {
+  const payload = btoa(JSON.stringify({ exp: Date.now() + 8 * 60 * 60 * 1000, nonce: id() }));
+  return payload + "." + await hmac(env.SESSION_SECRET, payload);
+}
+async function validSession(request, env) {
+  const raw = request.headers.get("Cookie") || "";
+  const token = raw.split(";").map(x => x.trim()).find(x => x.startsWith("dl_admin="))?.slice(9);
+  if (!token || !env.SESSION_SECRET) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const expected = await hmac(env.SESSION_SECRET, parts[0]);
+  if (expected.length !== parts[1].length) return false;
+  let diff = 0;
+  for (let i=0;i<expected.length;i++) diff |= expected.charCodeAt(i) ^ parts[1].charCodeAt(i);
+  if (diff) return false;
+  try { return JSON.parse(atob(parts[0])).exp > Date.now(); } catch { return false; }
+}
+async function body(request) {
+  try { return await request.json(); } catch { return null; }
+}
+async function setting(env, key) {
+  const row = await env.DB.prepare("SELECT setting_value FROM store_settings WHERE setting_key=?").bind(key).first();
+  return row?.setting_value || "";
+}
+async function admin(request, env) {
+  if (!(await validSession(request, env))) return json({ error: "Please sign in again." }, 401);
+  return null;
+}
+async function getProducts(env, includeInactive = false) {
+  const sql = `SELECT id,name,description,category,price_kobo,image_url,stock,active
+    FROM products ${includeInactive ? "" : "WHERE active=1"} ORDER BY created_at DESC`;
+  const { results } = await env.DB.prepare(sql).all();
+  return results || [];
+}
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  if (path === "/api/health") return json({ ok: true, service: "DHARNA LUXURY" });
+
+  if (path === "/api/products" && method === "GET") {
+    return json({ products: await getProducts(env) });
+  }
+
+  if (path === "/api/settings/public" && method === "GET") {
+    const keys = ["store_name","bank_name","account_name","account_number","delivery_standard_fee_kobo","delivery_express_fee_kobo","support_phone","support_email"];
+    const out = {};
+    for (const key of keys) out[key] = await setting(env, key);
+    return json(out);
+  }
+
+  if (path === "/api/orders" && method === "POST") {
+    const data = await body(request);
+    if (!data || !Array.isArray(data.items) || !data.items.length || data.items.length > 30)
+      return json({ error: "Your cart is empty or invalid." }, 400);
+    const customer = {
+      name: text(data.customer?.name), email: text(data.customer?.email),
+      phone: text(data.customer?.phone), address: text(data.customer?.address),
+      city: text(data.customer?.city), delivery: text(data.delivery_method)
+    };
+    if (Object.values(customer).some(v => !v) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email))
+      return json({ error: "Please complete all customer and delivery details with a valid email." }, 400);
+    if (!["standard","express"].includes(customer.delivery)) return json({ error: "Choose a delivery option." }, 400);
+
+    let subtotal = 0, cleanItems = [];
+    for (const item of data.items) {
+      const productId = text(item.id), quantity = Number(item.quantity);
+      if (!productId || !Number.isInteger(quantity) || quantity < 1 || quantity > 20)
+        return json({ error: "One of the cart items is invalid." }, 400);
+      const product = await env.DB.prepare("SELECT id,name,price_kobo,stock FROM products WHERE id=? AND active=1").bind(productId).first();
+      if (!product || product.stock < quantity) return json({ error: "A product is unavailable or has insufficient stock. Please refresh your cart." }, 409);
+      subtotal += product.price_kobo * quantity;
+      cleanItems.push({ ...product, quantity });
+    }
+    if (!Number.isSafeInteger(subtotal)) return json({ error: "Order total is invalid." }, 400);
+    const fee = Number(await setting(env, customer.delivery === "express" ? "delivery_express_fee_kobo" : "delivery_standard_fee_kobo")) || 0;
+    const total = subtotal + fee;
+    const orderId = "DL-" + crypto.randomUUID().slice(0,8).toUpperCase();
+
+    try {
+      await env.DB.prepare(`INSERT INTO orders
+        (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total).run();
+      for (const item of cleanItems) {
+        await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_kobo) VALUES(?,?,?,?,?)")
+          .bind(orderId,item.id,item.name,item.quantity,item.price_kobo).run();
+        await env.DB.prepare("UPDATE products SET stock=stock-?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+          .bind(item.quantity,item.id).run();
+      }
+    } catch (e) {
+      return json({ error: "We couldn't save the order. Please try again." }, 500);
+    }
+    const bank = {
+      bank_name: await setting(env,"bank_name"),
+      account_name: await setting(env,"account_name"),
+      account_number: await setting(env,"account_number")
+    };
+    return json({ order_id: orderId, total_kobo: total, payment_status: "pending_payment", bank }, 201);
+  }
+
+  if (path === "/api/admin/login" && method === "POST") {
+    const data = await body(request);
+    if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "Admin secrets are not configured yet." }, 503);
+    if (text(data?.password).length > 200 || text(data?.password) !== env.ADMIN_PASSWORD)
+      return json({ error: "Incorrect password." }, 401);
+    const token = await makeSession(env);
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: { ...CORS_HEADERS, "set-cookie": `dl_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800` }
+    });
+  }
+  if (path === "/api/admin/logout" && method === "POST") {
+    return new Response(JSON.stringify({ ok:true }), { headers: { ...CORS_HEADERS, "set-cookie":"dl_admin=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0" } });
+  }
+
+  if (path.startsWith("/api/admin/")) {
+    const denied = await admin(request, env);
+    if (denied) return denied;
+
+    if (path === "/api/admin/products" && method === "GET")
+      return json({ products: await getProducts(env,true) });
+
+    if (path === "/api/admin/products" && method === "POST") {
+      const d = await body(request);
+      if (!d || !text(d.name) || !money(Number(d.price_kobo)) || !Number.isInteger(Number(d.stock)) || Number(d.stock)<0)
+        return json({ error:"Enter a product name, valid price in kobo and stock quantity." },400);
+      const productId = id();
+      await env.DB.prepare(`INSERT INTO products(id,name,description,category,price_kobo,image_url,stock)
+        VALUES(?,?,?,?,?,?,?)`).bind(productId,text(d.name),text(d.description),text(d.category)||"General",
+        Number(d.price_kobo),text(d.image_url),Number(d.stock)).run();
+      return json({ ok:true,id:productId },201);
+    }
+
+    const productMatch = path.match(/^\/api\/admin\/products\/([a-f0-9-]+)$/i);
+    if (productMatch && method === "PUT") {
+      const d = await body(request);
+      if (!d || !text(d.name) || !money(Number(d.price_kobo)) || !Number.isInteger(Number(d.stock)) || Number(d.stock)<0)
+        return json({ error:"Product details are invalid." },400);
+      await env.DB.prepare(`UPDATE products SET name=?,description=?,category=?,price_kobo=?,image_url=?,stock=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
+        .bind(text(d.name),text(d.description),text(d.category)||"General",Number(d.price_kobo),text(d.image_url),Number(d.stock),d.active===false?0:1,productMatch[1]).run();
+      return json({ok:true});
+    }
+
+    if (path === "/api/admin/orders" && method === "GET") {
+      const {results} = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
+      return json({orders:results||[]});
+    }
+    const orderMatch = path.match(/^\/api\/admin\/orders\/([^/]+)$/);
+    if (orderMatch && method === "PATCH") {
+      const d = await body(request);
+      const payment = ["pending_payment","paid","refunded"].includes(d?.payment_status) ? d.payment_status : null;
+      const status = ["new","processing","shipped","delivered","cancelled"].includes(d?.order_status) ? d.order_status : null;
+      if (!payment && !status) return json({error:"No valid order update supplied."},400);
+      if (payment) await env.DB.prepare("UPDATE orders SET payment_status=? WHERE id=?").bind(payment,orderMatch[1]).run();
+      if (status) await env.DB.prepare("UPDATE orders SET order_status=? WHERE id=?").bind(status,orderMatch[1]).run();
+      return json({ok:true});
+    }
+
+    if (path === "/api/admin/settings" && method === "GET") {
+      const keys=["store_name","bank_name","account_name","account_number","delivery_standard_fee_kobo","delivery_express_fee_kobo","support_phone","support_email"];
+      const out={}; for(const k of keys) out[k]=await setting(env,k); return json(out);
+    }
+    if (path === "/api/admin/settings" && method === "PUT") {
+      const d=await body(request);
+      const allowed=["store_name","bank_name","account_name","account_number","delivery_standard_fee_kobo","delivery_express_fee_kobo","support_phone","support_email"];
+      for(const k of allowed) if(d && Object.prototype.hasOwnProperty.call(d,k))
+        await env.DB.prepare("INSERT INTO store_settings(setting_key,setting_value) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value").bind(k,text(d[k])).run();
+      return json({ok:true});
+    }
+
+    if (path === "/api/admin/upload" && method === "POST") {
+      if (!env.PRODUCT_IMAGES) return json({error:"Image storage is not connected."},503);
+      const form = await request.formData();
+      const file = form.get("image");
+      if (!file || typeof file === "string" || file.size > 5*1024*1024) return json({error:"Choose an image under 5 MB."},400);
+      if (!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type)) return json({error:"Use JPG, PNG, WebP or AVIF."},400);
+      const ext = ({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif" })[file.type];
+      const key = `${crypto.randomUUID()}.${ext}`;
+      await env.PRODUCT_IMAGES.put(key,file.stream(),{httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}});
+      return json({image_url:`/images/${key}`},201);
+    }
+  }
+
+  if (path.startsWith("/images/") && method === "GET") {
+    if (!env.PRODUCT_IMAGES) return new Response("Image storage is not configured.",{status:503});
+    const key = path.slice(8);
+    if (!/^[a-f0-9-]+\.(jpg|png|webp|avif)$/i.test(key)) return new Response("Not found",{status:404});
+    const object = await env.PRODUCT_IMAGES.get(key);
+    if (!object) return new Response("Not found",{status:404});
+    const headers = new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("etag",object.httpEtag);
+    return new Response(object.body,{headers});
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    try { return await route(request,env,ctx); }
+    catch (error) {
+      console.error("Request failed:",error);
+      return json({error:"Something went wrong. Please try again."},500);
+    }
+  }
+};
