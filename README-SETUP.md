@@ -1,27 +1,32 @@
 # DHARNA LUXURY — Cloudflare Workers project
 
-This is a separate project from DHARNA AI. It uses Cloudflare Workers + Static Assets, D1 for products/orders/settings, and R2 for product images.
+This is a separate project from DHARNA AI. It uses Cloudflare Workers + Static Assets and D1 for products, orders, and store settings.
 
 ## Included
-- Mobile-first storefront with product catalogue, category filters, search and cart
-- Checkout with customer/delivery details and bank-transfer instructions
-- Orders stay `pending_payment` until an admin confirms funds in the bank account
-- Admin product management, image upload, stock, order status and store/bank settings
-- Branded metadata and social preview artwork
-- Password-based admin session using HttpOnly, Secure, SameSite=Strict cookie
+- Mobile-first storefront with product catalogue, category filters, search, and cart
+- Checkout with customer and delivery details
+- Bank-transfer instructions at checkout
+- Orders remain pending until an admin verifies the funds in the bank account
+- Admin product management, stock, order status, payment status, and store settings
+- Product images are currently added using publicly accessible image URLs
+- Branded page metadata and social preview artwork
+- Password-based admin session using an HttpOnly, Secure, SameSite=Strict cookie
 
-## Important: not launch-ready until Cloudflare resources and secrets are configured
-No account credentials or bank details are included in this project. Do not put secrets in GitHub.
+## Current Cloudflare configuration
+- Worker name: `dharna-luxury`
+- D1 database: `dharna-luxury-db`
+- D1 binding: `DB`
+- Static assets directory: `./public`
+- Static assets binding: `ASSETS`
 
-## Cloudflare resources to create
-1. A D1 database named `dharna-luxury-db`.
-2. An R2 bucket named `dharna-luxury-images`.
-3. Set Worker secrets `ADMIN_PASSWORD` and `SESSION_SECRET` (use a long random secret for the latter).
-4. Replace `REPLACE_WITH_D1_DATABASE_ID` in `wrangler.jsonc` with the D1 database ID.
-5. Apply `schema.sql` to the D1 database.
-6. Connect the repository to Cloudflare Workers Builds and deploy the Worker.
+The D1 database ID is configured in `wrangler.jsonc`. No R2 bucket is currently required or configured.
 
-The D1 binding name must be `DB`; the R2 binding name must be `PRODUCT_IMAGES`; the static assets binding must be `ASSETS`.
+## Required setup before the store can operate
+1. Confirm the GitHub repository `Dharnaai/Dharna-Luxury` is connected to Cloudflare Workers Builds.
+2. Confirm the Worker deploy command is `npx wrangler deploy` and the root directory is `/`.
+3. Apply `schema.sql` to the remote D1 database.
+4. Set Worker secrets `ADMIN_PASSWORD` and `SESSION_SECRET` in Cloudflare. Use a unique strong admin password and a long random session secret. Never commit either value to GitHub.
+5. Deploy and verify the public Worker URL, storefront, admin login, product creation, and checkout.
 
 ## D1 initialization
 From a terminal with Wrangler authenticated:
@@ -30,26 +35,28 @@ npx wrangler d1 execute dharna-luxury-db --remote --file=./schema.sql
 ```
 
 ## Secrets
+From a terminal with Wrangler authenticated:
 ```bash
 npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put SESSION_SECRET
 ```
-Never commit secret values. `SESSION_SECRET` should be a long random string.
+Alternatively, add these as encrypted Worker secrets in the Cloudflare dashboard. Never paste secret values into chat or commit them to GitHub.
 
-## Configure the Worker
-The project uses `wrangler.jsonc`. Keep `compatibility_date` current when maintaining the project. Use the Cloudflare dashboard or Wrangler to set the bindings and secrets. Do not deploy publicly until database initialization and secrets are complete.
+## Admin setup
+After deployment, open `/admin.html`, sign in, and configure the receiving bank name, account name, account number, delivery charges, and support contact details. Add products with publicly accessible image URLs.
 
-## Admin
-After deployment, visit `/admin.html`. Set bank details and delivery charges in Store settings. Add products. Uploaded images are stored in R2.
+Direct image uploads are not enabled yet. They can be added later by configuring image storage; no payment card or paid storage setup is needed for the current URL-based workflow.
 
 ## Money and fulfilment
-All prices are stored in kobo. Admin price inputs and delivery fees are entered in naira. The checkout calculates totals on the server from database prices; it does not trust browser-supplied prices. Customer transfer receipts are not proof of payment. Mark an order paid only after verifying the funds arrived.
+Prices are stored in kobo. Admin price and delivery-fee inputs are entered in naira. Checkout calculates totals on the server using database prices rather than trusting browser-supplied prices. Customer transfer receipts are not proof of payment. Mark an order paid only after confirming the funds arrived in the bank account.
 
-## Limitations / next hardening before a public launch
+## Before a public launch
 - Add Cloudflare Turnstile or equivalent bot protection and rate limiting to login and order creation.
-- Add order confirmation email/SMS integration.
-- Add explicit transactional stock reservation/rollback for failed order creation and cancellation.
-- Review local consumer, privacy, tax and delivery obligations.
-- Set a custom domain and test on real Android devices.
-- Configure D1 backups and an operational order reconciliation routine.
-- Payment gateway integration (e.g. Paystack) can be added later; this version intentionally starts with manual bank transfer.
+- Add transactional stock reservation/rollback for failed order creation and cancellation.
+- Add order confirmation email/SMS if required.
+- Review applicable consumer, privacy, tax, and delivery obligations.
+- Configure D1 backups and an order reconciliation routine.
+- Test all storefront and admin flows on real Android devices.
+- Connect a custom domain when ready.
+
+Payment gateway integration (such as Paystack) can be added later. This version intentionally starts with manual bank transfer.
