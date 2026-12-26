@@ -14,11 +14,5 @@
       "database_name": "dharna-luxury-db",
       "database_id": "62cbb0f0-1265-48cc-95c7-7a19084727ab"
     }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "PRODUCT_IMAGES",
-      "bucket_name": "dharna-luxury-images"
-    }
   ]
 }
