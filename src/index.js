@@ -192,30 +192,6 @@ async function route(request, env, ctx) {
         await env.DB.prepare("INSERT INTO store_settings(setting_key,setting_value) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value").bind(k,text(d[k])).run();
       return json({ok:true});
     }
-
-    if (path === "/api/admin/upload" && method === "POST") {
-      if (!env.PRODUCT_IMAGES) return json({error:"Image storage is not connected."},503);
-      const form = await request.formData();
-      const file = form.get("image");
-      if (!file || typeof file === "string" || file.size > 5*1024*1024) return json({error:"Choose an image under 5 MB."},400);
-      if (!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type)) return json({error:"Use JPG, PNG, WebP or AVIF."},400);
-      const ext = ({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif" })[file.type];
-      const key = `${crypto.randomUUID()}.${ext}`;
-      await env.PRODUCT_IMAGES.put(key,file.stream(),{httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}});
-      return json({image_url:`/images/${key}`},201);
-    }
-  }
-
-  if (path.startsWith("/images/") && method === "GET") {
-    if (!env.PRODUCT_IMAGES) return new Response("Image storage is not configured.",{status:503});
-    const key = path.slice(8);
-    if (!/^[a-f0-9-]+\.(jpg|png|webp|avif)$/i.test(key)) return new Response("Not found",{status:404});
-    const object = await env.PRODUCT_IMAGES.get(key);
-    if (!object) return new Response("Not found",{status:404});
-    const headers = new Headers();
-    object.writeHttpMetadata(headers);
-    headers.set("etag",object.httpEtag);
-    return new Response(object.body,{headers});
   }
 
   return env.ASSETS.fetch(request);
