@@ -1,0 +1,1 @@
+This harmless file was added to trigger a fresh Cloudflare Workers Builds checkout from the current main branch. It can be removed after deployment is confirmed.
