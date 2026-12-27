@@ -46,6 +46,24 @@ async function setting(env, key) {
   const row = await env.DB.prepare("SELECT setting_value FROM store_settings WHERE setting_key=?").bind(key).first();
   return row?.setting_value || "";
 }
+const DELIVERY_RATES = {
+  ikorodu: 350000,
+  nearby_ikorodu: 400000,
+  ajah_sangotedo: 500000,
+  ikeja_maryland_gbagada: 550000,
+  yaba_surulere_ojota: 600000,
+  lekki1_ikoyi_vi: 700000,
+  lekki2_epe: 850000,
+  far_lagos: 900000,
+  nearby_ogun: 650000,
+  further_ogun: 800000
+};
+const EXPRESS_SURCHARGE_KOBO = 200000;
+function deliveryFee(area, method) {
+  if (!Object.prototype.hasOwnProperty.call(DELIVERY_RATES, area)) return null;
+  return DELIVERY_RATES[area] + (method === "express" ? EXPRESS_SURCHARGE_KOBO : 0);
+}
+
 async function admin(request, env) {
   if (!(await validSession(request, env))) return json({ error: "Please sign in again." }, 401);
   return null;
@@ -87,6 +105,8 @@ async function route(request, env, ctx) {
     const keys = ["store_name","bank_name","account_name","account_number","delivery_standard_fee_kobo","delivery_express_fee_kobo","support_phone","support_email"];
     const out = {};
     for (const key of keys) out[key] = await setting(env, key);
+    out.delivery_rates = DELIVERY_RATES;
+    out.delivery_express_surcharge_kobo = EXPRESS_SURCHARGE_KOBO;
     return json(out);
   }
 
@@ -105,7 +125,7 @@ async function route(request, env, ctx) {
     const customer = {
       name: text(data.customer?.name), email: text(data.customer?.email),
       phone: text(data.customer?.phone), address: text(data.customer?.address),
-      city: text(data.customer?.city), delivery: text(data.delivery_method)
+      city: text(data.customer?.city), delivery_area: text(data.customer?.delivery_area), delivery: text(data.delivery_method)
     };
     if (Object.values(customer).some(v => !v) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email))
       return json({ error: "Please complete all customer and delivery details with a valid email." }, 400);
@@ -142,7 +162,8 @@ async function route(request, env, ctx) {
       cleanItems.push({ ...product, quantity, selections: cleanSelections });
     }
     if (!Number.isSafeInteger(subtotal)) return json({ error: "Order total is invalid." }, 400);
-    const fee = Number(await setting(env, customer.delivery === "express" ? "delivery_express_fee_kobo" : "delivery_standard_fee_kobo")) || 0;
+    const fee = deliveryFee(customer.delivery_area, customer.delivery);
+    if (fee === null) return json({ error: "Please select a delivery area so we can calculate the correct delivery fee." }, 400);
     const total = subtotal + fee;
     const orderId = "DL-" + crypto.randomUUID().slice(0,8).toUpperCase();
 
@@ -179,7 +200,7 @@ async function route(request, env, ctx) {
         env.DB.prepare(`INSERT INTO orders
           (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo,payment_method)
           VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-          .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total,paymentMethod)
+          .bind(orderId,customer.name,customer.email,customer.phone,customer.address,`${customer.city} — ${customer.delivery_area}`,customer.delivery,fee,subtotal,total,paymentMethod)
       ];
       for (const item of cleanItems) {
         statements.push(
@@ -199,7 +220,7 @@ async function route(request, env, ctx) {
       account_name: await setting(env,"account_name"),
       account_number: await setting(env,"account_number")
     };
-    return json({ order_id: orderId, total_kobo: total, payment_status: "pending_payment", payment_method: paymentMethod, bank }, 201);
+    return json({ order_id: orderId, delivery_fee_kobo: fee, total_kobo: total, payment_status: "pending_payment", payment_method: paymentMethod, bank }, 201);
   }
 
   if (path === "/api/admin/login" && method === "POST") {
