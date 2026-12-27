@@ -94,6 +94,12 @@ async function route(request, env, ctx) {
     if (Object.values(customer).some(v => !v) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email))
       return json({ error: "Please complete all customer and delivery details with a valid email." }, 400);
     if (!["standard","express"].includes(customer.delivery)) return json({ error: "Choose a delivery option." }, 400);
+    const paymentMethod = text(data.payment_method || "bank_transfer");
+    if (!["bank_transfer","pay_on_delivery"].includes(paymentMethod))
+      return json({ error: "Choose a valid payment method." }, 400);
+    const isLagos = /(?:^|[,\\s])lagos(?:\\s+state)?\\s*$/i.test(customer.city);
+    if (paymentMethod === "pay_on_delivery" && !isLagos)
+      return json({ error: "Pay on Delivery is available only for deliveries within Lagos State. Please choose bank transfer." }, 400);
 
     let subtotal = 0, cleanItems = [];
     for (const item of data.items) {
@@ -111,6 +117,11 @@ async function route(request, env, ctx) {
     const orderId = "DL-" + crypto.randomUUID().slice(0,8).toUpperCase();
 
     try {
+      // Add the payment-method column safely for stores whose database predates this feature.
+      const orderColumns = await env.DB.prepare("PRAGMA table_info(orders)").all();
+      if (!(orderColumns.results || []).some(column => column.name === "payment_method"))
+        await env.DB.prepare("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'bank_transfer'").run();
+
       // D1 batch runs these statements as one transaction. The trigger prevents
       // an order line from being inserted if stock is no longer sufficient.
       await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS prevent_order_item_oversell
@@ -122,9 +133,9 @@ async function route(request, env, ctx) {
 
       const statements = [
         env.DB.prepare(`INSERT INTO orders
-          (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo)
-          VALUES (?,?,?,?,?,?,?,?,?,?)`)
-          .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total)
+          (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo,payment_method)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total,paymentMethod)
       ];
       for (const item of cleanItems) {
         statements.push(
@@ -144,7 +155,7 @@ async function route(request, env, ctx) {
       account_name: await setting(env,"account_name"),
       account_number: await setting(env,"account_number")
     };
-    return json({ order_id: orderId, total_kobo: total, payment_status: "pending_payment", bank }, 201);
+    return json({ order_id: orderId, total_kobo: total, payment_status: "pending_payment", payment_method: paymentMethod, bank }, 201);
   }
 
   if (path === "/api/admin/login" && method === "POST") {
