@@ -201,6 +201,12 @@ async function route(request, env, ctx) {
       if (!payment && !status) return json({error:"No valid order update supplied."},400);
 
       if (status) {
+        if (status === "cancelled") {
+          const currentOrder = await env.DB.prepare("SELECT order_status FROM orders WHERE id=?").bind(orderMatch[1]).first();
+          if (!currentOrder) return json({error:"Order not found."},404);
+          if (["shipped","delivered"].includes(currentOrder.order_status))
+            return json({error:"Orders that have been shipped or delivered cannot be cancelled here."},409);
+        }
         try {
           // Restore inventory exactly once when an order first becomes cancelled.
           // A cancelled order cannot be reopened, preventing accidental double-restoration.
