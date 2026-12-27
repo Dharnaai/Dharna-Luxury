@@ -75,6 +75,14 @@ async function route(request, env, ctx) {
   }
 
   if (path === "/api/orders" && method === "POST") {
+    // Apply a per-IP limit to anonymous checkout attempts.
+    if (env.ORDER_RATE_LIMITER) {
+      const clientIp = request.headers.get("cf-connecting-ip");
+      if (clientIp) {
+        const { success } = await env.ORDER_RATE_LIMITER.limit({ key: clientIp });
+        if (!success) return json({ error: "Too many order attempts. Please wait a minute and try again." }, 429);
+      }
+    }
     const data = await body(request);
     if (!data || !Array.isArray(data.items) || !data.items.length || data.items.length > 30)
       return json({ error: "Your cart is empty or invalid." }, 400);
