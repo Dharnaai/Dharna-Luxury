@@ -199,8 +199,36 @@ async function route(request, env, ctx) {
       const payment = ["pending_payment","paid","refunded"].includes(d?.payment_status) ? d.payment_status : null;
       const status = ["new","processing","shipped","delivered","cancelled"].includes(d?.order_status) ? d.order_status : null;
       if (!payment && !status) return json({error:"No valid order update supplied."},400);
+
+      if (status) {
+        try {
+          // Restore inventory exactly once when an order first becomes cancelled.
+          // A cancelled order cannot be reopened, preventing accidental double-restoration.
+          await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS restore_stock_on_order_cancellation
+            AFTER UPDATE OF order_status ON orders
+            WHEN OLD.order_status != 'cancelled' AND NEW.order_status = 'cancelled'
+            BEGIN
+              UPDATE products
+              SET stock = stock + (
+                SELECT COALESCE(SUM(quantity), 0)
+                FROM order_items
+                WHERE order_id = NEW.id AND product_id = products.id
+              ), updated_at = CURRENT_TIMESTAMP
+              WHERE id IN (SELECT product_id FROM order_items WHERE order_id = NEW.id);
+            END;`).run();
+          await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS prevent_reopening_cancelled_order
+            BEFORE UPDATE OF order_status ON orders
+            WHEN OLD.order_status = 'cancelled' AND NEW.order_status != 'cancelled'
+            BEGIN
+              SELECT RAISE(ABORT, 'Cancelled orders cannot be reopened');
+            END;`).run();
+          await env.DB.prepare("UPDATE orders SET order_status=? WHERE id=?").bind(status,orderMatch[1]).run();
+        } catch (e) {
+          console.error("Order status update failed:", e);
+          return json({error:"This order status could not be changed. Cancelled orders cannot be reopened."},409);
+        }
+      }
       if (payment) await env.DB.prepare("UPDATE orders SET payment_status=? WHERE id=?").bind(payment,orderMatch[1]).run();
-      if (status) await env.DB.prepare("UPDATE orders SET order_status=? WHERE id=?").bind(status,orderMatch[1]).run();
       return json({ok:true});
     }
 
