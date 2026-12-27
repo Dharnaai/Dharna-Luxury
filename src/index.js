@@ -51,7 +51,7 @@ async function admin(request, env) {
   return null;
 }
 async function getProducts(env, includeInactive = false) {
-  const sql = `SELECT id,name,description,category,price_kobo,image_url,stock,active
+  const sql = `SELECT id,name,description,category,price_kobo,image_url,stock,active,options_json
     FROM products ${includeInactive ? "" : "WHERE active=1"} ORDER BY created_at DESC`;
   const { results } = await env.DB.prepare(sql).all();
   return results || [];
@@ -122,10 +122,24 @@ async function route(request, env, ctx) {
       const productId = text(item.id), quantity = Number(item.quantity);
       if (!productId || !Number.isInteger(quantity) || quantity < 1 || quantity > 20)
         return json({ error: "One of the cart items is invalid." }, 400);
-      const product = await env.DB.prepare("SELECT id,name,price_kobo,stock FROM products WHERE id=? AND active=1").bind(productId).first();
+      const product = await env.DB.prepare("SELECT id,name,price_kobo,stock,options_json FROM products WHERE id=? AND active=1").bind(productId).first();
       if (!product || product.stock < quantity) return json({ error: "A product is unavailable or has insufficient stock. Please refresh your cart." }, 409);
+      let optionConfig = { groups: [] };
+      try { optionConfig = JSON.parse(product.options_json || '{"groups":[]}'); } catch {}
+      const groups = Array.isArray(optionConfig.groups) ? optionConfig.groups : [];
+      const selections = item.selections && typeof item.selections === "object" && !Array.isArray(item.selections) ? item.selections : {};
+      for (const group of groups) {
+        const selected = text(selections[group.name]);
+        const choices = Array.isArray(group.choices) ? group.choices : [];
+        if (group.required !== false && !selected)
+          return json({ error: `Please choose ${group.name} for ${product.name}.` }, 400);
+        if (selected && !choices.some(choice => choice.label === selected))
+          return json({ error: `The selected ${group.name} for ${product.name} is not available. Please refresh and choose again.` }, 400);
+      }
+      const cleanSelections = {};
+      for (const group of groups) if (selections[group.name]) cleanSelections[group.name] = text(selections[group.name]);
       subtotal += product.price_kobo * quantity;
-      cleanItems.push({ ...product, quantity });
+      cleanItems.push({ ...product, quantity, selections: cleanSelections });
     }
     if (!Number.isSafeInteger(subtotal)) return json({ error: "Order total is invalid." }, 400);
     const fee = Number(await setting(env, customer.delivery === "express" ? "delivery_express_fee_kobo" : "delivery_standard_fee_kobo")) || 0;
@@ -169,8 +183,8 @@ async function route(request, env, ctx) {
       ];
       for (const item of cleanItems) {
         statements.push(
-          env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_kobo) VALUES(?,?,?,?,?)")
-            .bind(orderId,item.id,item.name,item.quantity,item.price_kobo),
+          env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_kobo,selected_options_json) VALUES(?,?,?,?,?,?)")
+            .bind(orderId,item.id,item.name,item.quantity,item.price_kobo,JSON.stringify(item.selections || {})),
           env.DB.prepare("UPDATE products SET stock=stock-?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND stock>=?")
             .bind(item.quantity,item.id,item.quantity)
         );
@@ -229,9 +243,9 @@ async function route(request, env, ctx) {
       if (!d || !text(d.name) || !money(Number(d.price_kobo)) || !Number.isInteger(Number(d.stock)) || Number(d.stock)<0)
         return json({ error:"Enter a product name, valid price in kobo and stock quantity." },400);
       const productId = id();
-      await env.DB.prepare(`INSERT INTO products(id,name,description,category,price_kobo,image_url,stock)
-        VALUES(?,?,?,?,?,?,?)`).bind(productId,text(d.name),text(d.description),text(d.category)||"General",
-        Number(d.price_kobo),text(d.image_url),Number(d.stock)).run();
+      await env.DB.prepare(`INSERT INTO products(id,name,description,category,price_kobo,image_url,stock,options_json)
+        VALUES(?,?,?,?,?,?,?,?)`).bind(productId,text(d.name),text(d.description),text(d.category)||"General",
+        Number(d.price_kobo),text(d.image_url),Number(d.stock),JSON.stringify(d.options && Array.isArray(d.options.groups) ? d.options : {groups:[]})).run();
       return json({ ok:true,id:productId },201);
     }
 
@@ -240,14 +254,23 @@ async function route(request, env, ctx) {
       const d = await body(request);
       if (!d || !text(d.name) || !money(Number(d.price_kobo)) || !Number.isInteger(Number(d.stock)) || Number(d.stock)<0)
         return json({ error:"Product details are invalid." },400);
-      await env.DB.prepare(`UPDATE products SET name=?,description=?,category=?,price_kobo=?,image_url=?,stock=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
-        .bind(text(d.name),text(d.description),text(d.category)||"General",Number(d.price_kobo),text(d.image_url),Number(d.stock),d.active===false?0:1,productMatch[1]).run();
+      await env.DB.prepare(`UPDATE products SET name=?,description=?,category=?,price_kobo=?,image_url=?,stock=?,active=?,options_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
+        .bind(text(d.name),text(d.description),text(d.category)||"General",Number(d.price_kobo),text(d.image_url),Number(d.stock),d.active===false?0:1,JSON.stringify(d.options && Array.isArray(d.options.groups) ? d.options : {groups:[]}),productMatch[1]).run();
       return json({ok:true});
     }
 
     if (path === "/api/admin/orders" && method === "GET") {
       const {results} = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
-      return json({orders:results||[]});
+      const orders = results || [];
+      if (orders.length) {
+        const ids = orders.map(order => order.id);
+        const placeholders = ids.map(() => "?").join(",");
+        const itemRows = await env.DB.prepare(`SELECT order_id,product_name,quantity,unit_price_kobo,selected_options_json FROM order_items WHERE order_id IN (${placeholders}) ORDER BY id`).bind(...ids).all();
+        const byOrder = new Map(orders.map(order => [order.id, []]));
+        for (const item of itemRows.results || []) byOrder.get(item.order_id)?.push(item);
+        for (const order of orders) order.items = byOrder.get(order.id) || [];
+      }
+      return json({orders});
     }
     const orderMatch = path.match(/^\/api\/admin\/orders\/([^/]+)$/);
     if (orderMatch && method === "PATCH") {
