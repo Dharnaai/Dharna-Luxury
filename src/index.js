@@ -131,6 +131,20 @@ async function route(request, env, ctx) {
           SELECT RAISE(ABORT, 'Insufficient stock');
         END;`).run();
 
+      // Restore reserved stock exactly once when an order is cancelled.
+      await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS restore_stock_on_order_cancel
+        AFTER UPDATE OF order_status ON orders
+        WHEN OLD.order_status <> 'cancelled' AND NEW.order_status = 'cancelled'
+        BEGIN
+          UPDATE products
+          SET stock = stock + COALESCE((
+            SELECT SUM(quantity) FROM order_items
+            WHERE order_id = NEW.id AND product_id = products.id
+          ), 0),
+          updated_at = CURRENT_TIMESTAMP
+          WHERE id IN (SELECT product_id FROM order_items WHERE order_id = NEW.id);
+        END;`).run();
+
       const statements = [
         env.DB.prepare(`INSERT INTO orders
           (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo,payment_method)
@@ -216,6 +230,8 @@ async function route(request, env, ctx) {
 
       const nextPayment = payment || current.payment_status;
       const nextStatus = status || current.order_status;
+      if (current.order_status === "cancelled" && status && status !== "cancelled")
+        return json({error:"A cancelled order cannot be reopened. Create a new order instead."},409);
 
       // Payment can only move from pending to paid, then from paid to refunded.
       // A refunded payment is final; a cancelled order must never be marked paid.
