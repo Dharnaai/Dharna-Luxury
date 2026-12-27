@@ -14,5 +14,15 @@
       "database_name": "dharna-luxury-db",
       "database_id": "62cbb0f0-1265-48cc-95c7-7a19084727ab"
     }
+  ],
+  "ratelimits": [
+    {
+      "name": "ORDER_RATE_LIMITER",
+      "namespace_id": "2026122701",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
   ]
 }
