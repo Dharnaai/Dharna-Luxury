@@ -8,7 +8,7 @@ This is a separate project from DHARNA AI. It uses Cloudflare Workers + Static A
 - Bank-transfer instructions at checkout
 - Orders remain pending until an admin verifies the funds in the bank account
 - Admin product management, stock, order status, payment status, and store settings
-- Product images are currently added using publicly accessible image URLs
+- Product images can be selected directly from a phone or computer and stored in a private Cloudflare R2 bucket
 - Branded page metadata and social preview artwork
 - Password-based admin session using an HttpOnly, Secure, SameSite=Strict cookie
 
@@ -19,7 +19,7 @@ This is a separate project from DHARNA AI. It uses Cloudflare Workers + Static A
 - Static assets directory: `./public`
 - Static assets binding: `ASSETS`
 
-The D1 database ID is configured in `wrangler.jsonc`. No R2 bucket is currently required or configured.
+The D1 database ID is configured in `wrangler.jsonc`. Product images use an R2 bucket named `dharna-luxury-images`, bound to the Worker as `PRODUCT_IMAGES`.
 
 ## Required setup before the store can operate
 1. Confirm the GitHub repository `Dharnaai/Dharna-Luxury` is connected to Cloudflare Workers Builds.
@@ -43,9 +43,9 @@ npx wrangler secret put SESSION_SECRET
 Alternatively, add these as encrypted Worker secrets in the Cloudflare dashboard. Never paste secret values into chat or commit them to GitHub.
 
 ## Admin setup
-After deployment, open `/admin.html`, sign in, and configure the receiving bank name, account name, account number, delivery charges, and support contact details. Add products with publicly accessible image URLs.
+After deployment, open `/admin.html`, sign in, and configure the receiving bank name, account name, account number, delivery charges, and support contact details. Add products by selecting an image file directly from your phone or computer (JPG, PNG, WebP, GIF or AVIF; maximum 5 MB).
 
-Direct image uploads are not enabled yet. They can be added later by configuring image storage; no payment card or paid storage setup is needed for the current URL-based workflow.
+Direct image uploads require the `dharna-luxury-images` R2 bucket and the `PRODUCT_IMAGES` binding in `wrangler.jsonc`. R2 Standard includes a monthly free tier; usage above the included allowance is billed. See Cloudflare's R2 pricing page before increasing usage.
 
 ## Money and fulfilment
 Prices are stored in kobo. Admin price and delivery-fee inputs are entered in naira. Checkout calculates totals on the server using database prices rather than trusting browser-supplied prices. Customer transfer receipts are not proof of payment. Mark an order paid only after confirming the funds arrived in the bank account.
