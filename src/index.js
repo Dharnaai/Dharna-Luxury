@@ -200,41 +200,36 @@ async function route(request, env, ctx) {
       const status = ["new","processing","shipped","delivered","cancelled"].includes(d?.order_status) ? d.order_status : null;
       if (!payment && !status) return json({error:"No valid order update supplied."},400);
 
-      if (status) {
-        if (status === "cancelled") {
-          const currentOrder = await env.DB.prepare("SELECT order_status FROM orders WHERE id=?").bind(orderMatch[1]).first();
-          if (!currentOrder) return json({error:"Order not found."},404);
-          if (["shipped","delivered"].includes(currentOrder.order_status))
-            return json({error:"Orders that have been shipped or delivered cannot be cancelled here."},409);
-        }
-        try {
-          // Restore inventory exactly once when an order first becomes cancelled.
-          // A cancelled order cannot be reopened, preventing accidental double-restoration.
-          await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS restore_stock_on_order_cancellation
-            AFTER UPDATE OF order_status ON orders
-            WHEN OLD.order_status != 'cancelled' AND NEW.order_status = 'cancelled'
-            BEGIN
-              UPDATE products
-              SET stock = stock + (
-                SELECT COALESCE(SUM(quantity), 0)
-                FROM order_items
-                WHERE order_id = NEW.id AND product_id = products.id
-              ), updated_at = CURRENT_TIMESTAMP
-              WHERE id IN (SELECT product_id FROM order_items WHERE order_id = NEW.id);
-            END;`).run();
-          await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS prevent_reopening_cancelled_order
-            BEFORE UPDATE OF order_status ON orders
-            WHEN OLD.order_status = 'cancelled' AND NEW.order_status != 'cancelled'
-            BEGIN
-              SELECT RAISE(ABORT, 'Cancelled orders cannot be reopened');
-            END;`).run();
-          await env.DB.prepare("UPDATE orders SET order_status=? WHERE id=?").bind(status,orderMatch[1]).run();
-        } catch (e) {
-          console.error("Order status update failed:", e);
-          return json({error:"This order status could not be changed. Cancelled orders cannot be reopened."},409);
-        }
+      const current = await env.DB.prepare("SELECT payment_status,order_status FROM orders WHERE id=?").bind(orderMatch[1]).first();
+      if (!current) return json({error:"Order not found."},404);
+
+      const nextPayment = payment || current.payment_status;
+      const nextStatus = status || current.order_status;
+
+      // Payment can only move from pending to paid, then from paid to refunded.
+      // A refunded payment is final; a cancelled order must never be marked paid.
+      if (current.payment_status === "refunded" && payment && payment !== "refunded")
+        return json({error:"A refunded payment cannot be changed back."},409);
+      if (payment === "refunded" && current.payment_status !== "paid")
+        return json({error:"Only a previously paid order can be marked refunded."},409);
+      if (nextStatus === "cancelled" && nextPayment === "paid")
+        return json({error:"Refund the payment before cancelling this paid order."},409);
+      if (payment === "paid" && current.order_status === "cancelled")
+        return json({error:"A cancelled order cannot be marked paid."},409);
+      if (["processing","shipped","delivered"].includes(nextStatus) && nextPayment !== "paid")
+        return json({error:"Verify payment before processing or completing this order."},409);
+      if (status === "cancelled" && ["shipped","delivered"].includes(current.order_status))
+        return json({error:"Orders that have been shipped or delivered cannot be cancelled here."},409);
+
+      try {
+        const statements = [];
+        if (payment) statements.push(env.DB.prepare("UPDATE orders SET payment_status=? WHERE id=?").bind(payment,orderMatch[1]));
+        if (status) statements.push(env.DB.prepare("UPDATE orders SET order_status=? WHERE id=?").bind(status,orderMatch[1]));
+        if (statements.length) await env.DB.batch(statements);
+      } catch (e) {
+        console.error("Order update failed:", e);
+        return json({error:"This order update could not be completed."},409);
       }
-      if (payment) await env.DB.prepare("UPDATE orders SET payment_status=? WHERE id=?").bind(payment,orderMatch[1]).run();
       return json({ok:true});
     }
 
