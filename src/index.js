@@ -61,6 +61,22 @@ async function route(request, env, ctx) {
   const path = url.pathname;
   const method = request.method;
 
+  // Public product images are served from the private R2 bucket through this Worker.
+  if (path.startsWith("/media/") && method === "GET") {
+    if (!env.PRODUCT_IMAGES) return new Response("Image storage is not configured.", { status: 503 });
+    const key = path.slice("/media/".length);
+    if (!/^[a-f0-9-]+\.(?:jpg|png|webp|gif|avif)$/.test(key)) return new Response("Not found", { status: 404 });
+    const object = await env.PRODUCT_IMAGES.get(key);
+    if (!object) return new Response("Not found", { status: 404 });
+    const headers = new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("etag", object.httpEtag);
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("content-disposition", "inline");
+    return new Response(object.body, { headers });
+  }
+
   if (path === "/api/health") return json({ ok: true, service: "DHARNA LUXURY" });
 
   if (path === "/api/products" && method === "GET") {
@@ -189,6 +205,21 @@ async function route(request, env, ctx) {
   if (path.startsWith("/api/admin/")) {
     const denied = await admin(request, env);
     if (denied) return denied;
+
+    if (path === "/api/admin/upload-image" && method === "POST") {
+      if (!env.PRODUCT_IMAGES) return json({ error: "Image storage is not connected yet. Please contact the store administrator." }, 503);
+      let form;
+      try { form = await request.formData(); } catch { return json({ error: "Choose an image file and try again." }, 400); }
+      const file = form.get("image");
+      if (!file || typeof file.stream !== "function" || !file.size) return json({ error: "Choose an image from your device." }, 400);
+      if (file.size > 5 * 1024 * 1024) return json({ error: "Image is too large. Please choose an image under 5 MB." }, 413);
+      const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" };
+      const extension = extensions[file.type];
+      if (!extension) return json({ error: "Use a JPG, PNG, WebP, GIF or AVIF image." }, 415);
+      const key = id() + "." + extension;
+      await env.PRODUCT_IMAGES.put(key, file.stream(), { httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" } });
+      return json({ ok: true, image_url: "/media/" + key }, 201);
+    }
 
     if (path === "/api/admin/products" && method === "GET")
       return json({ products: await getProducts(env,true) });
