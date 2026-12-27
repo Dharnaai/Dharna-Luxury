@@ -97,7 +97,7 @@ async function route(request, env, ctx) {
     const paymentMethod = text(data.payment_method || "bank_transfer");
     if (!["bank_transfer","pay_on_delivery"].includes(paymentMethod))
       return json({ error: "Choose a valid payment method." }, 400);
-    const isLagos = /(?:^|[,\s])lagos(?:\\s+state)?\\s*$/i.test(customer.city);
+    const isLagos = /(?:^|[,\s])lagos(?:\s+state)?\s*$/i.test(customer.city);
     if (paymentMethod === "pay_on_delivery" && !isLagos)
       return json({ error: "Pay on Delivery is available only for deliveries within Lagos State. Please choose bank transfer." }, 400);
 
