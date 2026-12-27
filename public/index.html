@@ -153,11 +153,12 @@ show('Delivery details',`<form id="checkoutForm">
 const form=document.getElementById('checkoutForm'),city=document.getElementById('deliveryCity'),area=document.getElementById('deliveryArea'),delivery=document.getElementById('deliveryMethod'),quote=document.getElementById('deliveryQuote'),pod=document.getElementById('podOption'),method=document.getElementById('paymentMethod'),hint=document.getElementById('podHint'),note=document.getElementById('paymentNote');
 const subtotal=cart.reduce((n,x)=>n+products.find(p=>p.id===x.id).price_kobo*x.quantity,0);
 function updateCheckout(){
-const isLagos=/(?:^|[,\\s])lagos(?:\\s+state)?\\s*$/i.test(city.value.trim());
+const isLagos=/lagos(?: state)?$/i.test(city.value.trim());
 pod.hidden=!isLagos;
 if(!isLagos&&method.value==='pay_on_delivery')method.value='bank_transfer';
 hint.textContent=isLagos?'Pay on Delivery is available for Lagos State addresses.':'Pay on Delivery is available only for deliveries within Lagos State.';
-const base=Number(settings.delivery_rates?.[area.value]);
+const fallbackRates={ikorodu:350000,nearby_ikorodu:400000,ajah_sangotedo:500000,ikeja_maryland_gbagada:550000,yaba_surulere_ojota:600000,lekki1_ikoyi_vi:700000,lekki2_epe:850000,far_lagos:900000,nearby_ogun:650000,further_ogun:800000};
+const base=Number(settings.delivery_rates?.[area.value]??fallbackRates[area.value]);
 const fee=Number.isFinite(base)&&base>0?base+(delivery.value==='express'?Number(settings.delivery_express_surcharge_kobo||200000):0):null;
 quote.innerHTML=fee===null?'Choose your delivery area to see the delivery fee and order total.':`<b>Delivery fee: ${naira(fee)}</b><br><span>Items subtotal: ${naira(subtotal)}</span><br><b>Estimated total: ${naira(subtotal+fee)}</b><p class="muted" style="margin:6px 0 0">Indicative area-based rate from Ikorodu. The fee is checked again when you place the order.</p>`;
 note.innerHTML=method.value==='pay_on_delivery'?'<b style="display:block;margin-bottom:5px">♡ Pay on Delivery</b><p style="margin:0">Pay when your order is delivered. Please have the exact amount ready.</p>':'<b style="display:block;margin-bottom:5px">♡ Bank transfer</b><p style="margin:0">After you place your order, we’ll show you the bank name, account name, account number and exact amount to transfer. Your order stays pending until we verify the funds.</p>';
