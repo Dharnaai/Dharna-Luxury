@@ -11,35 +11,38 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-:root{--pink:#ed168b;--deep:#b80b69;--lilac:#b9a1ee;--ink:#271523;--muted:#786b76;--bg:#fff8fc;--line:#f1dce9}
-*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:#fff}button,input,select,textarea{font:inherit}button{cursor:pointer}
-.top{background:#32152b;color:#fff;text-align:center;padding:9px;font-size:12px;letter-spacing:.4px}
-header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
-.head{max-width:1200px;margin:auto;padding:15px 20px;display:flex;align-items:center;gap:18px}
-.logo{font-family:Georgia,serif;font-weight:bold;color:var(--pink);font-size:25px;letter-spacing:1px;white-space:nowrap}.logo span{display:block;font:9px Arial;letter-spacing:4px;text-align:center;color:#9a75c8}
-.search{flex:1;display:flex;border:1px solid #e9d6e3;border-radius:30px;overflow:hidden}.search input{border:0;padding:12px 16px;outline:0;min-width:0;flex:1}.search button,.primary{background:var(--pink);color:#fff;border:0;padding:12px 20px;font-weight:bold}
-.cart{border:1px solid var(--line);background:white;border-radius:25px;padding:10px 15px;color:var(--deep);font-weight:bold}
-nav{display:flex;justify-content:center;gap:28px;padding:10px;overflow:auto;border-top:1px solid #f8edf3}nav button{border:0;background:none;color:#55404f;white-space:nowrap}
-.hero{background:linear-gradient(115deg,#fce1f0,#f0e8ff 60%,#fff);padding:54px 22px}
-.hero-in{max-width:1120px;margin:auto;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:30px}
-.eyebrow{color:var(--deep);font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase}
-h1{font:clamp(36px,6vw,64px)/1.03 Georgia,serif;margin:14px 0;color:#421b38}.hero p{color:#6c5266;line-height:1.7;max-width:480px}
-.hero-art{min-height:260px;border-radius:48% 48% 18px 18px;background:radial-gradient(circle at 50% 35%,#fff 0 12%,transparent 13%),linear-gradient(145deg,#f5b3d5,#b9a1ee);display:grid;place-items:center;color:#fff;font:italic 34px Georgia;text-shadow:0 2px 15px #9b4d8c}
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
+:root{--pink:#ed168b;--deep:#b80b69;--lilac:#c9b4f4;--ink:#392538;--muted:#887887;--bg:#fff8fc;--line:#f3dce9;--cream:#fffdf9}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:'Nunito Sans',Arial,sans-serif;color:var(--ink);background:var(--cream)}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.top{background:#392438;color:#fff;text-align:center;padding:7px 10px;font-size:11px;letter-spacing:.5px}
+header{position:sticky;top:0;z-index:5;background:#fffdfcF5;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.head{max-width:1200px;margin:auto;padding:10px 20px;display:flex;align-items:center;gap:16px}
+.logo{font-family:'Playfair Display',Georgia,serif;font-weight:700;color:var(--pink);font-size:25px;letter-spacing:.5px;white-space:nowrap;text-decoration:none}.logo span{display:block;font:10px 'Nunito Sans',sans-serif;letter-spacing:5px;text-align:center;color:#a58acb;margin-top:-2px}
+.search{flex:1;display:flex;border:1px solid #ecd5e3;border-radius:30px;overflow:hidden;background:#fff}.search input{border:0;padding:11px 16px;outline:0;min-width:0;flex:1;font-size:14px}.search button,.primary{background:var(--pink);color:#fff;border:0;padding:11px 19px;font-weight:800}
+.cart{border:1px solid #edc9dc;background:#fff7fb;border-radius:25px;padding:10px 15px;color:var(--deep);font-weight:800;white-space:nowrap}
+nav{display:flex;justify-content:center;gap:9px;padding:7px 14px 10px;overflow:auto;border-top:1px solid #fbf0f5;scrollbar-width:none}nav button{border:0;background:#fff5fa;color:#69445e;white-space:nowrap;border-radius:20px;padding:7px 15px;font-size:13px;font-weight:700}nav button:hover,nav button:focus-visible{background:#fbe0ee;color:var(--deep)}
+.hero{padding:13px 20px 5px;background:linear-gradient(100deg,#fff0f7,#f8f2ff 70%,#fffafc)}
+.hero-in{max-width:1160px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.eyebrow{color:var(--deep);font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+h1{font:clamp(22px,3vw,32px)/1.15 'Playfair Display',Georgia,serif;margin:3px 0;color:#49283f}.hero p{color:#765e70;line-height:1.4;font-size:13px;margin:4px 0;max-width:540px}
+.hero-art{font:600 27px 'Caveat',cursive;color:#b24b88;white-space:nowrap;transform:rotate(-4deg);padding:0 12px}
 .primary{border-radius:25px;text-decoration:none;display:inline-block;margin-top:10px}
-.wrap{max-width:1200px;margin:auto;padding:35px 20px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:18px}
-h2{font:30px Georgia,serif;margin:0}.muted{color:var(--muted);font-size:13px}
-.categories{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 35px}
-.cat{border:1px solid var(--line);border-radius:14px;padding:22px 12px;text-align:center;background:var(--bg);color:#74345f;font-weight:bold}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.product{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white}
-.product img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#f8edf4;display:block}.product-image{display:block;width:100%;padding:0;border:0;background:transparent;border-radius:0;cursor:pointer}.product-image:focus-visible,.product h3 button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}.product h3 button{width:auto;border:0;background:transparent;color:var(--ink);padding:0;margin:0;border-radius:0;text-align:left;font-weight:bold;font-size:15px;cursor:pointer}
-.product .info{padding:13px}.product h3{font-size:15px;margin:0 0 7px}.price{font-weight:bold;color:var(--deep)}
-.product button{width:100%;border:1px solid var(--pink);background:white;color:var(--pink);border-radius:22px;padding:9px;margin-top:10px;font-weight:bold}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#fff4fa;border-radius:16px;padding:22px;text-align:center;color:#683451}
-footer{background:#2c1727;color:#f9eaf4;padding:35px 20px;text-align:center;margin-top:25px}
-.overlay{position:fixed;inset:0;background:#190d18a8;z-index:20;display:none;align-items:center;justify-content:center;padding:15px}.panel{background:white;border-radius:16px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto}
-.panel h2{margin-bottom:15px}.field{display:grid;gap:6px;margin:10px 0}.field input,.field textarea,.field select{width:100%;padding:11px;border:1px solid #e5d2df;border-radius:8px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{border-radius:22px;padding:11px 17px;border:0}.secondary{background:#f5eaf1;color:#64314f}.empty{text-align:center;padding:45px 10px;color:var(--muted)}
-@media(max-width:760px){.head{flex-wrap:wrap}.logo{font-size:21px}.search{order:3;flex-basis:100%}.hero-in{grid-template-columns:1fr}.hero-art{min-height:170px}.grid{grid-template-columns:repeat(2,1fr);gap:10px}.categories{grid-template-columns:repeat(2,1fr)}.features{grid-template-columns:1fr}nav{justify-content:flex-start}}
+.wrap{max-width:1200px;margin:auto;padding:16px 20px 28px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:12px}
+h2{font:600 27px 'Playfair Display',Georgia,serif;margin:0;color:#45263d}.muted{color:var(--muted);font-size:12px}
+.categories{display:flex;gap:8px;overflow-x:auto;margin:0 0 15px;padding:2px 0 5px;scrollbar-width:none}
+.cat{flex:0 0 auto;border:1px solid #f0d4e3;border-radius:24px;padding:8px 15px;text-align:center;background:#fff;color:#74345f;font-size:12px;font-weight:800}
+.cat:hover,.cat:focus-visible{background:#fde8f3;border-color:#ed9bc6}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.product{border:1px solid #f0e0e9;border-radius:16px;overflow:hidden;background:white;transition:transform .18s ease,box-shadow .18s ease}
+.product:hover{transform:translateY(-3px);box-shadow:0 9px 24px #54254412}
+.product img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#fff4fa;display:block}.product-image{display:block;width:100%;padding:0;border:0;background:transparent;border-radius:0;cursor:pointer}.product-image:focus-visible,.product h3 button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}.product h3 button{width:auto;border:0;background:transparent;color:var(--ink);padding:0;margin:0;border-radius:0;text-align:left;font-weight:800;font-size:14px;cursor:pointer;font-family:'Nunito Sans',sans-serif}
+.product .info{padding:11px}.product h3{font-size:14px;margin:0 0 5px}.price{font-weight:900;color:var(--deep);margin:7px 0}
+.product .info>button{width:100%;border:1px solid var(--pink);background:#fff8fc;color:var(--pink);border-radius:22px;padding:8px;margin-top:6px;font-weight:800;font-size:12px}.product .info>button:hover{background:var(--pink);color:white}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#fff1f8;border:1px solid #f6dfeb;border-radius:18px;padding:20px;text-align:center;color:#683451}
+footer{background:#392438;color:#f9eaf4;padding:30px 20px;text-align:center;margin-top:18px}
+.overlay{position:fixed;inset:0;background:#190d18a8;z-index:20;display:none;align-items:center;justify-content:center;padding:15px}.panel{background:white;border-radius:18px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.panel h2{margin-bottom:15px}.field{display:grid;gap:6px;margin:10px 0}.field input,.field textarea,.field select{width:100%;padding:11px;border:1px solid #e5d2df;border-radius:8px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{border-radius:22px;padding:11px 17px;border:0}.secondary{background:#f5eaf1;color:#64314f}.empty{text-align:center;padding:35px 10px;color:var(--muted)}
+@media(max-width:760px){.top{font-size:10px}.head{padding:9px 12px;gap:9px}.logo{font-size:21px}.logo span{font-size:8px;letter-spacing:4px}.search{order:3;flex-basis:100%}.search button{padding:10px 14px}.cart{margin-left:auto;padding:9px 12px;font-size:12px}nav{justify-content:flex-start;gap:6px;padding:6px 10px 9px}nav button{padding:7px 12px;font-size:12px}.hero{padding:10px 14px 3px}.hero-in{gap:4px}.eyebrow{font-size:9px;letter-spacing:1.5px}.hero h1{font-size:23px;margin:2px 0}.hero p{font-size:11px;line-height:1.35}.hero-art{font-size:22px;padding:0 4px}.wrap{padding:13px 12px 22px}h2{font-size:23px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product{border-radius:13px}.product .info{padding:9px}.product h3 button{font-size:12px}.product .muted{font-size:10px}.product .price{font-size:14px}.product .info>button{font-size:11px;padding:8px}.categories{gap:6px;margin-bottom:11px}.cat{padding:7px 12px;font-size:11px}.features{grid-template-columns:1fr}.section-head{margin-bottom:9px}}
 </style>
 </head>
 <body>
@@ -49,10 +52,10 @@ footer{background:#2c1727;color:#f9eaf4;padding:35px 20px;text-align:center;marg
 <div class="search"><input id="search" placeholder="Search products..." aria-label="Search products"><button onclick="render()">Search</button></div>
 <button class="cart" onclick="openCart()">Bag (<span id="count">0</span>)</button>
 </div><nav><button onclick="filterCat('All')">All products</button><button onclick="filterCat('Women')">Women</button><button onclick="filterCat('Men')">Men</button><button onclick="filterCat('Unisex')">Unisex</button><button onclick="filterCat('Accessories')">Accessories</button></nav></header>
-<section class="hero"><div class="hero-in"><div><div class="eyebrow">Curated with love</div><h1>Your style.<br>Your moment.</h1><p>Discover beautiful finds, everyday essentials and statement pieces selected to make every day feel a little more special.</p><a class="primary" href="#shop">Explore the collection</a></div><div class="hero-art">Find your<br>favourite</div></div></section>
+<section class="hero"><div class="hero-in"><div><div class="eyebrow">A little something lovely ✿</div><h1>Little finds. Big smiles.</h1><p>Curated pieces to make your everyday feel special.</p></div><div class="hero-art">made with love ♡</div></div></section>
 <main class="wrap" id="shop">
-<div class="section-head"><div><div class="eyebrow">The collection</div><h2>Shop the latest</h2></div><span class="muted" id="resultCount"></span></div>
-<div class="categories"><button class="cat" onclick="filterCat('Women')">♡ Women</button><button class="cat" onclick="filterCat('Men')">✦ Men</button><button class="cat" onclick="filterCat('Unisex')">◇ Unisex</button><button class="cat" onclick="filterCat('Accessories')">✧ Accessories</button></div>
+<div class="section-head"><div><div class="eyebrow" style="font-family:Caveat,cursive;font-size:18px;letter-spacing:0;text-transform:none">handpicked for you ♡</div><h2>Find your favourite</h2></div><span class="muted" id="resultCount"></span></div>
+<div class="categories"><button class="cat" onclick="filterCat('All')">✿ Everything</button><button class="cat" onclick="filterCat('Women')">♡ For her</button><button class="cat" onclick="filterCat('Men')">✦ For him</button><button class="cat" onclick="filterCat('Unisex')">☁ Unisex</button><button class="cat" onclick="filterCat('Accessories')">✧ Accessories</button></div>
 <div class="grid" id="products"><div class="empty">Loading the collection…</div></div>
 </main>
 <div class="wrap"><div class="features"><div>♡<br><b>Curated finds</b><br><small>Pieces selected with care</small></div><div>✧<br><b>Easy ordering</b><br><small>Simple checkout process</small></div><div>◇<br><b>Local delivery</b><br><small>Delivery options at checkout</small></div></div></div>
