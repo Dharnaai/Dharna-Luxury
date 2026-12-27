@@ -103,18 +103,33 @@ async function route(request, env, ctx) {
     const orderId = "DL-" + crypto.randomUUID().slice(0,8).toUpperCase();
 
     try {
-      await env.DB.prepare(`INSERT INTO orders
-        (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo)
-        VALUES (?,?,?,?,?,?,?,?,?,?)`)
-        .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total).run();
+      // D1 batch runs these statements as one transaction. The trigger prevents
+      // an order line from being inserted if stock is no longer sufficient.
+      await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS prevent_order_item_oversell
+        BEFORE INSERT ON order_items
+        WHEN COALESCE((SELECT stock FROM products WHERE id=NEW.product_id), 0) < NEW.quantity
+        BEGIN
+          SELECT RAISE(ABORT, 'Insufficient stock');
+        END;`).run();
+
+      const statements = [
+        env.DB.prepare(`INSERT INTO orders
+          (id,customer_name,email,phone,address,city,delivery_method,delivery_fee_kobo,subtotal_kobo,total_kobo)
+          VALUES (?,?,?,?,?,?,?,?,?,?)`)
+          .bind(orderId,customer.name,customer.email,customer.phone,customer.address,customer.city,customer.delivery,fee,subtotal,total)
+      ];
       for (const item of cleanItems) {
-        await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_kobo) VALUES(?,?,?,?,?)")
-          .bind(orderId,item.id,item.name,item.quantity,item.price_kobo).run();
-        await env.DB.prepare("UPDATE products SET stock=stock-?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
-          .bind(item.quantity,item.id).run();
+        statements.push(
+          env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_kobo) VALUES(?,?,?,?,?)")
+            .bind(orderId,item.id,item.name,item.quantity,item.price_kobo),
+          env.DB.prepare("UPDATE products SET stock=stock-?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND stock>=?")
+            .bind(item.quantity,item.id,item.quantity)
+        );
       }
+      await env.DB.batch(statements);
     } catch (e) {
-      return json({ error: "We couldn't save the order. Please try again." }, 500);
+      console.error("Order transaction failed:", e);
+      return json({ error: "We couldn't save the order. Please refresh your cart and try again." }, 409);
     }
     const bank = {
       bank_name: await setting(env,"bank_name"),
