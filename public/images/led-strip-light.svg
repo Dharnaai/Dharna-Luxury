@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#120b27"/><stop offset=".55" stop-color="#38205d"/><stop offset="1" stop-color="#090817"/></linearGradient>
+ <linearGradient id="strip" x2="1" y2="1"><stop stop-color="#ff36bd"/><stop offset=".33" stop-color="#7b4dff"/><stop offset=".66" stop-color="#21d8ff"/><stop offset="1" stop-color="#63ff9a"/></linearGradient>
+ <linearGradient id="pink" x2="1"><stop stop-color="#ff3b9d"/><stop offset="1" stop-color="#ff8acb"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="13" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="900" fill="url(#bg)"/>
+<path d="M0 0H1200V140L600 280 0 140Z" fill="#1d1238"/>
+<path d="M0 142L600 280 1200 142" fill="none" stroke="#9a4dff" stroke-width="13" filter="url(#glow)"/>
+<text x="70" y="95" fill="#f6d889" font-family="Arial,sans-serif" font-size="38" font-weight="bold" letter-spacing="5">DHARNA LUXURY</text>
+<text x="72" y="145" fill="#ffffff" font-family="Arial,sans-serif" font-size="22" letter-spacing="3">LIGHT UP YOUR SPACE</text>
+<text x="70" y="255" fill="#ffffff" font-family="Arial,sans-serif" font-size="76" font-weight="bold">5M RGB</text>
+<text x="70" y="330" fill="#ff79cf" font-family="Arial,sans-serif" font-size="66" font-weight="bold">LED STRIP LIGHT</text>
+<text x="74" y="380" fill="#e7dff7" font-family="Arial,sans-serif" font-size="27">Colourful lighting for bedrooms &amp; gaming setups</text>
+<rect x="85" y="470" width="690" height="245" rx="45" fill="#090817" stroke="#8e5dca" stroke-width="5"/>
+<path d="M155 590 C230 430 360 430 430 590 S630 750 700 590" fill="none" stroke="url(#strip)" stroke-width="35" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M155 590 C230 430 360 430 430 590 S630 750 700 590" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="4 26" stroke-linecap="round"/>
+<rect x="830" y="470" width="270" height="245" rx="28" fill="#f5f1ff"/>
+<text x="965" y="520" fill="#24163c" font-family="Arial,sans-serif" font-size="26" font-weight="bold" text-anchor="middle">REMOTE</text>
+<g fill="#ff3d9c"><circle cx="900" cy="580" r="22"/><circle cx="965" cy="580" r="22"/><circle cx="1030" cy="580" r="22"/></g>
+<g fill="#5b4bff"><circle cx="900" cy="645" r="22"/><circle cx="965" cy="645" r="22"/><circle cx="1030" cy="645" r="22"/></g>
+<rect x="75" y="770" width="1050" height="75" rx="28" fill="#fff"/>
+<text x="600" y="818" fill="#25133f" font-family="Arial,sans-serif" font-size="30" font-weight="bold" text-anchor="middle">REMOTE CONTROL  •  MULTICOLOUR  •  EASY INSTALLATION</text>
+</svg>
